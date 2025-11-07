@@ -1,0 +1,511 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>LVGL Image Converter</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+        
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Oxygen, Ubuntu, Cantarell, sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            padding: 20px;
+        }
+        
+        .container {
+            background: white;
+            border-radius: 20px;
+            box-shadow: 0 20px 60px rgba(0, 0, 0, 0.3);
+            max-width: 600px;
+            width: 100%;
+            padding: 40px;
+        }
+        
+        h1 {
+            color: #333;
+            margin-bottom: 10px;
+            text-align: center;
+            font-size: 28px;
+        }
+        
+        .subtitle {
+            color: #666;
+            text-align: center;
+            margin-bottom: 30px;
+            font-size: 14px;
+        }
+        
+        .upload-section {
+            margin-bottom: 30px;
+        }
+        
+        .upload-box {
+            border: 3px dashed #667eea;
+            border-radius: 10px;
+            padding: 40px;
+            text-align: center;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            background-color: #f8f9ff;
+        }
+        
+        .upload-box:hover {
+            border-color: #764ba2;
+            background-color: #f0f2ff;
+        }
+        
+        .upload-box.drag-over {
+            border-color: #764ba2;
+            background-color: #e8ebff;
+            transform: scale(1.02);
+        }
+        
+        .upload-icon {
+            font-size: 48px;
+            margin-bottom: 15px;
+        }
+        
+        .upload-text {
+            color: #333;
+            font-size: 16px;
+            margin-bottom: 10px;
+            font-weight: 500;
+        }
+        
+        .upload-subtext {
+            color: #999;
+            font-size: 14px;
+        }
+        
+        #fileInput {
+            display: none;
+        }
+        
+        .preview-section {
+            margin-bottom: 30px;
+            display: none;
+        }
+        
+        .preview-section.show {
+            display: block;
+        }
+        
+        .preview-label {
+            color: #333;
+            font-weight: 600;
+            margin-bottom: 15px;
+            display: block;
+        }
+        
+        .preview-image {
+            width: 100%;
+            max-height: 400px;
+            object-fit: contain;
+            border-radius: 10px;
+            border: 1px solid #eee;
+            background-color: #f9f9f9;
+        }
+        
+        .preview-container {
+            display: flex;
+            justify-content: center;
+            padding: 20px;
+            background-color: #f0f0f0;
+            border-radius: 10px;
+            border: 2px solid #ddd;
+        }
+        
+        .preview-image-resized {
+            width: 320px;
+            height: 480px;
+            object-fit: cover;
+            border-radius: 8px;
+            border: 2px solid #667eea;
+            box-shadow: 0 4px 10px rgba(0, 0, 0, 0.2);
+        }
+        
+        .info-section {
+            background-color: #f9f9f9;
+            padding: 15px;
+            border-radius: 10px;
+            margin-bottom: 20px;
+            display: none;
+        }
+        
+        .info-section.show {
+            display: block;
+        }
+        
+        .info-item {
+            display: flex;
+            justify-content: space-between;
+            padding: 8px 0;
+            border-bottom: 1px solid #eee;
+        }
+        
+        .info-item:last-child {
+            border-bottom: none;
+        }
+        
+        .info-label {
+            color: #666;
+            font-weight: 500;
+        }
+        
+        .info-value {
+            color: #333;
+            font-weight: 600;
+        }
+        
+        .button-group {
+            display: flex;
+            gap: 10px;
+            justify-content: center;
+        }
+        
+        button {
+            padding: 12px 24px;
+            border: none;
+            border-radius: 8px;
+            font-size: 16px;
+            font-weight: 600;
+            cursor: pointer;
+            transition: all 0.3s ease;
+        }
+        
+        .btn-convert {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            flex: 1;
+            display: none;
+        }
+        
+        .btn-convert.show {
+            display: block;
+        }
+        
+        .btn-convert:hover:not(:disabled) {
+            transform: translateY(-2px);
+            box-shadow: 0 10px 25px rgba(102, 126, 234, 0.4);
+        }
+        
+        .btn-convert:disabled {
+            opacity: 0.6;
+            cursor: not-allowed;
+        }
+        
+        .btn-clear {
+            background-color: #e0e0e0;
+            color: #333;
+            flex: 1;
+            display: none;
+        }
+        
+        .btn-clear.show {
+            display: block;
+        }
+        
+        .btn-clear:hover {
+            background-color: #d0d0d0;
+        }
+        
+        .message {
+            padding: 15px;
+            border-radius: 8px;
+            margin-bottom: 20px;
+            display: none;
+            font-weight: 500;
+        }
+        
+        .message.show {
+            display: block;
+        }
+        
+        .message.success {
+            background-color: #d4edda;
+            color: #155724;
+            border: 1px solid #c3e6cb;
+        }
+        
+        .message.error {
+            background-color: #f8d7da;
+            color: #721c24;
+            border: 1px solid #f5c6cb;
+        }
+        
+        .message.info {
+            background-color: #d1ecf1;
+            color: #0c5460;
+            border: 1px solid #bee5eb;
+        }
+        
+        .loading {
+            display: none;
+            text-align: center;
+            padding: 20px;
+        }
+        
+        .loading.show {
+            display: block;
+        }
+        
+        .spinner {
+            border: 4px solid #f3f3f3;
+            border-top: 4px solid #667eea;
+            border-radius: 50%;
+            width: 40px;
+            height: 40px;
+            animation: spin 1s linear infinite;
+            margin: 0 auto 15px;
+        }
+        
+        @keyframes spin {
+            0% { transform: rotate(0deg); }
+            100% { transform: rotate(360deg); }
+        }
+        
+        .file-name {
+            color: #667eea;
+            font-weight: 600;
+            margin-top: 10px;
+            font-size: 14px;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>🖼️ LVGL Image Converter</h1>
+        <p class="subtitle">แปลงรูปภาพเป็นรูปแบบ LVGL Binary (RGB565)</p>
+        
+        <div id="message" class="message"></div>
+        
+        <div class="upload-section">
+            <div class="upload-box" id="uploadBox">
+                <div class="upload-icon">📁</div>
+                <div class="upload-text">คลิกเพื่ออัปโหลดรูปภาพ หรือลากไฟล์มาที่นี่</div>
+                <div class="upload-subtext">รองรับ: PNG, JPG, JPEG, BMP, GIF (ขนาดสูงสุด 5MB)</div>
+                <div class="file-name" id="fileName"></div>
+            </div>
+            <input type="file" id="fileInput" accept=".png,.jpg,.jpeg,.bmp,.gif">
+        </div>
+        
+        <div class="preview-section" id="previewSection">
+            <label class="preview-label">ตัวอย่างต้นฉบับ:</label>
+            <img id="previewImage" class="preview-image" alt="Original Preview">
+            
+            <label class="preview-label" style="margin-top: 20px;">ตัวอย่างหลังแปลง (320x480):</label>
+            <div class="preview-container">
+                <img id="resizedPreviewImage" class="preview-image-resized" alt="Resized Preview">
+            </div>
+        </div>
+        
+        <div class="info-section" id="infoSection">
+            <div class="info-item">
+                <span class="info-label">ขนาดไฟล์:</span>
+                <span class="info-value" id="fileSize">-</span>
+            </div>
+            <div class="info-item">
+                <span class="info-label">ชื่อไฟล์:</span>
+                <span class="info-value" id="infoFileName">-</span>
+            </div>
+            <div class="info-item">
+                <span class="info-label">ขนาดรูปภาพ:</span>
+                <span class="info-value">320 x 480</span>
+            </div>
+        </div>
+        
+        <div class="loading" id="loading">
+            <div class="spinner"></div>
+            <div>กำลังแปลงรูปภาพ...</div>
+        </div>
+        
+        <div class="button-group">
+            <button class="btn-convert" id="convertBtn">แปลง & ดาวน์โหลด</button>
+            <button class="btn-clear" id="clearBtn">ล้าง</button>
+        </div>
+    </div>
+    
+    <script>
+        const uploadBox = document.getElementById('uploadBox');
+        const fileInput = document.getElementById('fileInput');
+        const convertBtn = document.getElementById('convertBtn');
+        const clearBtn = document.getElementById('clearBtn');
+        const previewSection = document.getElementById('previewSection');
+        const infoSection = document.getElementById('infoSection');
+        const previewImage = document.getElementById('previewImage');
+        const fileName = document.getElementById('fileName');
+        const messageDiv = document.getElementById('message');
+        const loading = document.getElementById('loading');
+        
+        let selectedFile = null;
+        
+        // Upload box click
+        uploadBox.addEventListener('click', () => {
+            fileInput.click();
+        });
+        
+        // File selection
+        fileInput.addEventListener('change', (e) => {
+            const file = e.target.files[0];
+            if (file) {
+                handleFile(file);
+            }
+        });
+        
+        // Drag and drop
+        uploadBox.addEventListener('dragover', (e) => {
+            e.preventDefault();
+            uploadBox.classList.add('drag-over');
+        });
+        
+        uploadBox.addEventListener('dragleave', () => {
+            uploadBox.classList.remove('drag-over');
+        });
+        
+        uploadBox.addEventListener('drop', (e) => {
+            e.preventDefault();
+            uploadBox.classList.remove('drag-over');
+            
+            const files = e.dataTransfer.files;
+            if (files.length > 0) {
+                handleFile(files[0]);
+            }
+        });
+        
+        // Handle file
+        function handleFile(file) {
+            // Check file type
+            const allowedTypes = ['image/png', 'image/jpeg', 'image/bmp', 'image/gif'];
+            if (!allowedTypes.includes(file.type)) {
+                showMessage('ประเภทไฟล์ไม่รองรับ กรุณาเลือกไฟล์ภาพ (PNG, JPG, BMP, GIF)', 'error');
+                return;
+            }
+            
+            // Check file size
+            if (file.size > 5 * 1024 * 1024) {
+                showMessage('ขนาดไฟล์ใหญ่เกินไป (สูงสุด 5MB)', 'error');
+                return;
+            }
+            
+            selectedFile = file;
+            fileName.textContent = `ไฟล์: ${file.name}`;
+            document.getElementById('infoFileName').textContent = file.name;
+            document.getElementById('fileSize').textContent = formatFileSize(file.size);
+            
+            // Show preview
+            const reader = new FileReader();
+            reader.onload = (e) => {
+                previewImage.src = e.target.result;
+                previewSection.classList.add('show');
+                infoSection.classList.add('show');
+                
+                // Create resized preview
+                const img = new Image();
+                img.onload = () => {
+                    const canvas = document.createElement('canvas');
+                    canvas.width = 320;
+                    canvas.height = 480;
+                    const ctx = canvas.getContext('2d');
+                    
+                    // Draw resized image (cover mode)
+                    const scale = Math.max(320 / img.width, 480 / img.height);
+                    const x = (320 - img.width * scale) / 2;
+                    const y = (480 - img.height * scale) / 2;
+                    ctx.drawImage(img, x, y, img.width * scale, img.height * scale);
+                    
+                    // Set resized preview
+                    document.getElementById('resizedPreviewImage').src = canvas.toDataURL();
+                };
+                img.src = e.target.result;
+            };
+            reader.readAsDataURL(file);
+            
+            // Show buttons
+            convertBtn.classList.add('show');
+            clearBtn.classList.add('show');
+            messageDiv.classList.remove('show');
+        }
+        
+        // Convert button
+        convertBtn.addEventListener('click', async () => {
+            if (!selectedFile) {
+                showMessage('กรุณาเลือกไฟล์ก่อน', 'error');
+                return;
+            }
+            
+            const formData = new FormData();
+            formData.append('file', selectedFile);
+            
+            convertBtn.disabled = true;
+            loading.classList.add('show');
+            messageDiv.classList.remove('show');
+            
+            try {
+                const response = await fetch('/api/convert', {
+                    method: 'POST',
+                    body: formData
+                });
+                
+                if (response.ok) {
+                    // Get filename from response header
+                    const blob = await response.blob();
+                    const url = window.URL.createObjectURL(blob);
+                    const a = document.createElement('a');
+                    a.href = url;
+                    a.download = 'image.bin';
+                    document.body.appendChild(a);
+                    a.click();
+                    window.URL.revokeObjectURL(url);
+                    a.remove();
+                    
+                    showMessage('✅ แปลงสำเร็จ! ไฟล์ได้รับการดาวน์โหลดแล้ว', 'success');
+                } else {
+                    const error = await response.json();
+                    showMessage('❌ ' + error.error, 'error');
+                }
+            } catch (error) {
+                showMessage('❌ เกิดข้อผิดพลาด: ' + error.message, 'error');
+            } finally {
+                convertBtn.disabled = false;
+                loading.classList.remove('show');
+            }
+        });
+        
+        // Clear button
+        clearBtn.addEventListener('click', () => {
+            selectedFile = null;
+            fileInput.value = '';
+            fileName.textContent = '';
+            previewSection.classList.remove('show');
+            infoSection.classList.remove('show');
+            convertBtn.classList.remove('show');
+            clearBtn.classList.remove('show');
+            messageDiv.classList.remove('show');
+        });
+        
+        // Show message
+        function showMessage(text, type) {
+            messageDiv.textContent = text;
+            messageDiv.className = `message show ${type}`;
+        }
+        
+        // Format file size
+        function formatFileSize(bytes) {
+            if (bytes === 0) return '0 B';
+            const k = 1024;
+            const sizes = ['B', 'KB', 'MB', 'GB'];
+            const i = Math.floor(Math.log(bytes) / Math.log(k));
+            return Math.round(bytes / Math.pow(k, i) * 100) / 100 + ' ' + sizes[i];
+        }
+    </script>
+</body>
+</html>
